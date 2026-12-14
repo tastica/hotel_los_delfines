@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { motion, type Variants } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { duration, ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +17,11 @@ type RevealTextProps = {
   trigger?: "view" | "mount";
 };
 
-/** Apple-style masked line reveal for headlines. Text is real DOM text (accessible, selectable). */
+/**
+ * Apple-style masked line reveal for headlines. Text is real DOM text (accessible, selectable).
+ * The viewport observer sits on the (always visible) heading itself — the inner lines start
+ * clipped by their masks, so observing them directly would never fire.
+ */
 export function RevealText({
   lines,
   as = "h2",
@@ -27,23 +32,28 @@ export function RevealText({
   trigger = "view",
 }: RevealTextProps) {
   const reduce = useReducedMotion();
-  const Tag = as;
-  const animateProps =
+  const Tag = motion[as] as typeof motion.h2;
+
+  const line: Variants = {
+    hidden: { y: "105%", opacity: 0 },
+    show: (i: number) => ({
+      y: "0%",
+      opacity: 1,
+      transition: { duration: duration.text + 0.25, ease: ease.expo, delay: delay + i * stagger },
+    }),
+  };
+
+  const triggerProps =
     trigger === "mount"
-      ? { animate: { y: "0%", opacity: 1 } }
-      : { whileInView: { y: "0%", opacity: 1 }, viewport: { once: true, margin: "0px 0px -10% 0px" } };
+      ? { animate: "show" }
+      : { whileInView: "show", viewport: { once: true, margin: "0px 0px -10% 0px" } };
 
   return (
-    <Tag className={className}>
-      {lines.map((line, i) => (
-        <span key={`${line}-${i}`} className="block overflow-hidden pb-[0.08em] -mb-[0.08em]">
-          <motion.span
-            className={cn("block will-change-transform", lineClassName)}
-            initial={reduce ? false : { y: "105%", opacity: 0 }}
-            {...animateProps}
-            transition={{ duration: duration.text + 0.25, ease: ease.expo, delay: delay + i * stagger }}
-          >
-            {line}
+    <Tag className={className} initial={reduce ? false : "hidden"} {...triggerProps}>
+      {lines.map((text, i) => (
+        <span key={`${text}-${i}`} className="block overflow-hidden pb-[0.08em] -mb-[0.08em]">
+          <motion.span className={cn("block will-change-transform", lineClassName)} variants={line} custom={i}>
+            {text}
           </motion.span>
         </span>
       ))}
